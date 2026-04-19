@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>食べログ東京100名店ラーメン 近隣検索</title>
+  <style>
+    :root {
+      --orange: #e85d04;
+      --orange-dark: #c44d02;
+      --orange-light: #fff3e0;
+      --bg: #f5f5f5;
+      --white: #ffffff;
+      --text: #1a1a2e;
+      --subtext: #666;
+      --border: #e8e8e8;
+      --shadow: 0 2px 14px rgba(0,0,0,0.08);
+      --radius: 14px;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'YuGothic', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ---- Header ---- */
+    .header {
+      background: linear-gradient(135deg, #e85d04 0%, #f48c06 100%);
+      color: white;
+      padding: 28px 20px 24px;
+      text-align: center;
+    }
+    .header-icon { font-size: 2.2rem; margin-bottom: 6px; }
+    .header h1 { font-size: 1.4rem; font-weight: 700; margin-bottom: 4px; }
+    .header p { font-size: 0.82rem; opacity: 0.88; }
+
+    /* ---- Container ---- */
+    .container { max-width: 740px; margin: 0 auto; padding: 20px 16px 40px; }
+
+    /* ---- Cards ---- */
+    .card {
+      background: var(--white);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow);
+      margin-bottom: 16px;
+    }
+    .card h2 { font-size: 0.95rem; font-weight: 700; margin-bottom: 14px; }
+
+    /* ---- GPS Button ---- */
+    .btn-gps {
+      width: 100%;
+      background: var(--orange);
+      color: white;
+      border: none;
+      border-radius: 10px;
+      padding: 15px;
+      font-size: 0.98rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: background 0.2s, transform 0.1s;
+    }
+    .btn-gps:hover:not(:disabled) { background: var(--orange-dark); transform: translateY(-1px); }
+    .btn-gps:active { transform: translateY(0); }
+    .btn-gps:disabled { background: #ccc; cursor: not-allowed; }
+
+    /* ---- Divider ---- */
+    .divider {
+      display: flex; align-items: center; gap: 10px;
+      margin: 14px 0;
+    }
+    .divider::before, .divider::after {
+      content: ''; flex: 1; height: 1px; background: var(--border);
+    }
+    .divider span { font-size: 0.78rem; color: var(--subtext); white-space: nowrap; }
+
+    /* ---- Address Input ---- */
+    .addr-row { display: flex; gap: 8px; }
+    .addr-input {
+      flex: 1;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.2s;
+      font-family: inherit;
+    }
+    .addr-input:focus { border-color: var(--orange); }
+    .btn-addr {
+      background: var(--orange);
+      color: white;
+      border: none;
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.2s;
+      white-space: nowrap;
+      font-family: inherit;
+    }
+    .btn-addr:hover { background: var(--orange-dark); }
+
+    /* ---- Status ---- */
+    .status {
+      margin-top: 10px;
+      font-size: 0.82rem;
+      color: var(--subtext);
+      min-height: 18px;
+    }
+    .status.ok { color: #2d6a4f; font-weight: 600; }
+    .status.ng { color: #c1121f; }
+
+    /* ---- Filters ---- */
+    .filters { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 14px; }
+    .f-btn {
+      border: 1.5px solid var(--border);
+      background: white;
+      border-radius: 20px;
+      padding: 5px 13px;
+      font-size: 0.78rem;
+      cursor: pointer;
+      transition: all 0.18s;
+      font-family: inherit;
+    }
+    .f-btn:hover, .f-btn.on {
+      background: var(--orange);
+      border-color: var(--orange);
+      color: white;
+    }
+
+    /* ---- Results header ---- */
+    .results-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .results-meta .count { font-size: 0.88rem; color: var(--subtext); }
+    .results-meta .note { font-size: 0.72rem; color: #aaa; }
+
+    /* ---- Restaurant Card ---- */
+    .r-card {
+      background: var(--white);
+      border-radius: var(--radius);
+      padding: 15px 15px 13px;
+      box-shadow: var(--shadow);
+      margin-bottom: 11px;
+      display: flex;
+      gap: 13px;
+      transition: transform 0.15s, box-shadow 0.15s;
+      cursor: default;
+    }
+    .r-card:hover { transform: translateY(-2px); box-shadow: 0 5px 22px rgba(0,0,0,0.12); }
+
+    .rank {
+      background: linear-gradient(135deg, #e85d04, #f48c06);
+      color: white;
+      min-width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.8rem;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .rank.top3 {
+      background: linear-gradient(135deg, #d4af37, #f7dc6f);
+      color: #5a3e00;
+    }
+
+    .r-body { flex: 1; min-width: 0; }
+
+    .r-name {
+      font-size: 1rem;
+      font-weight: 700;
+      margin-bottom: 3px;
+      line-height: 1.3;
+    }
+
+    .r-addr {
+      font-size: 0.75rem;
+      color: var(--subtext);
+      margin-bottom: 6px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .r-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; align-items: center; }
+
+    .tag-type {
+      background: var(--orange-light);
+      color: var(--orange);
+      border-radius: 6px;
+      padding: 2px 8px;
+      font-size: 0.73rem;
+      font-weight: 700;
+    }
+    .tag-note {
+      background: #fff8dc;
+      color: #b8860b;
+      border-radius: 6px;
+      padding: 2px 8px;
+      font-size: 0.7rem;
+      font-weight: 600;
+    }
+
+    .r-times {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .t-item {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.8rem;
+      color: var(--subtext);
+    }
+    .t-item strong { color: var(--text); font-size: 0.88rem; }
+    .t-item .best { color: var(--orange); }
+
+    .r-links { display: flex; gap: 7px; }
+    .r-link {
+      flex: 1;
+      text-align: center;
+      padding: 7px 4px;
+      border-radius: 8px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-decoration: none;
+      transition: opacity 0.18s, transform 0.1s;
+    }
+    .r-link:hover { opacity: 0.82; transform: translateY(-1px); }
+    .r-link.maps { background: #e8f4fd; color: #1a73e8; }
+    .r-link.tabelog { background: #fff0f0; color: #c1121f; }
+
+    /* ---- Empty state ---- */
+    .empty {
+      text-align: center;
+      padding: 50px 20px;
+      color: var(--subtext);
+    }
+    .empty .e-icon { font-size: 3.5rem; margin-bottom: 14px; }
+    .empty p { font-size: 0.9rem; }
+
+    /* ---- Disclaimer ---- */
+    .disclaimer {
+      margin-top: 20px;
+      padding: 13px 15px;
+      background: #fff8f0;
+      border-left: 3px solid var(--orange);
+      border-radius: 0 8px 8px 0;
+      font-size: 0.73rem;
+      color: #888;
+      line-height: 1.7;
+    }
+
+    /* ---- Loading spinner ---- */
+    .spin {
+      display: inline-block;
+      width: 14px; height: 14px;
+      border: 2px solid rgba(255,255,255,0.4);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    @media (max-width: 480px) {
+      .container { padding: 12px 10px 36px; }
+      .r-card { padding: 12px 12px 10px; gap: 10px; }
+      .r-name { font-size: 0.93rem; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-icon">🍜</div>
+  <h1>食べログ東京100名店ラーメン</h1>
+  <p>現在地から公共交通・徒歩で近い順に東京100名店を表示します</p>
+</div>
+
+<div class="container">
+
+  <!-- Location Input -->
+  <div class="card">
+    <h2>📍 現在地を設定</h2>
+    <button class="btn-gps" id="btnGps" onclick="getGPS()">
+      <span>🎯</span> GPSで現在地を自動取得
+    </button>
+    <div class="divider"><span>または住所・駅名で入力</span></div>
+    <div class="addr-row">
+      <input class="addr-input" id="addrInput" type="text"
+        placeholder="例：東京都渋谷区、新宿駅、六本木ヒルズ…"
+        onkeydown="if(event.key==='Enter') searchAddr()">
+      <button class="btn-addr" onclick="searchAddr()">検索</button>
+    </div>
+    <div class="status" id="statusMsg"></div>
+  </div>
+
+  <!-- Results Section -->
+  <div id="resultsSection" style="display:none">
+    <div class="filters" id="areaFilters"></div>
+    <div class="results-meta">
+      <span class="count" id="resultsCount"></span>
+      <span class="note">※ 移動時間は直線距離からの概算</span>
+    </div>
+    <div id="shopList"></div>
+    <div class="disclaimer">
+      ※ 掲載データは食べログ東京100名店（ラーメン部門）2025年版の全100店舗です。<br>
+      ※ 移動時間は直線距離からの目安です。実際の経路・時間はGoogle マップでご確認ください。<br>
+      ※ 店舗の営業状況・住所は変更される場合があります。お出かけ前にご確認ください。
+    </div>
+  </div>
+
+</div>
+
+<script>
+// =============================================================
+//  食べログ東京100名店ラーメン 2025（全100店）
+// =============================================================
+// zone キー:
+//   central  = 都心部（千代田・中央・港・文京・台東・墨田・江東）
+//   shinjuku = 新宿・渋谷
+//   suginami = 杉並・中野・世田谷西部
+//   north    = 北部（北区・足立・板橋・豊島・練馬・荒川）
+//   south    = 南部（品川・目黒・大田）
+//   east     = 東部（江戸川・葛飾・亀戸）
+//   west     = 多摩地区（三鷹・調布・府中・八王子・青梅・町田ほか）
+const SHOPS = [
+  // ── 都心部 (central) ──
+  { name:"らーめん改",                        addr:"東京都台東区蔵前2-14-5",              area:"蔵前",       zone:"central",  type:"醤油",           lat:35.7017, lng:139.7938, note:"" },
+  { name:"麺 みつヰ",                         addr:"東京都台東区寿2-4-9",                 area:"田原町",     zone:"central",  type:"中華そば",       lat:35.7098, lng:139.7918, note:"" },
+  { name:"麺処 銀笹",                         addr:"東京都中央区築地4-15-9",              area:"築地",       zone:"central",  type:"塩・醤油",       lat:35.6635, lng:139.7721, note:"" },
+  { name:"つけそば 神田 勝本",                addr:"東京都千代田区神田神保町3-5",         area:"神保町",     zone:"central",  type:"つけ麺",         lat:35.6955, lng:139.7580, note:"" },
+  { name:"中華蕎麦にし乃",                    addr:"東京都文京区本郷2-12-3",              area:"本郷",       zone:"central",  type:"醤油・塩",       lat:35.7074, lng:139.7595, note:"" },
+  { name:"三馬路 東京店",                     addr:"東京都千代田区神田鍛冶町3-5-5",       area:"神田",       zone:"central",  type:"担担麺",         lat:35.6928, lng:139.7696, note:"" },
+  { name:"ラーメン二郎 三田本店",             addr:"東京都港区三田2-11-7",                area:"三田",       zone:"central",  type:"二郎系",         lat:35.6468, lng:139.7438, note:"二郎系の総本山" },
+  { name:"こうかいぼう",                      addr:"東京都江東区富岡1-5-5",               area:"門前仲町",   zone:"central",  type:"醤油",           lat:35.6736, lng:139.7990, note:"" },
+  { name:"三ん寅",                            addr:"東京都文京区関口1-53-1",              area:"江戸川橋",   zone:"central",  type:"鶏白湯",         lat:35.7127, lng:139.7405, note:"" },
+  { name:"麺屋鈴春",                          addr:"東京都文京区本郷4-7-4",               area:"本郷",       zone:"central",  type:"醤油",           lat:35.7078, lng:139.7600, note:"" },
+  { name:"燎",                                addr:"東京都中央区新富1-8-3",               area:"新富町",     zone:"central",  type:"醤油",           lat:35.6674, lng:139.7726, note:"" },
+  { name:"麺や 七彩",                         addr:"東京都中央区八丁堀2-27-2",            area:"八丁堀",     zone:"central",  type:"醤油",           lat:35.6779, lng:139.7761, note:"" },
+  { name:"MENSHO",                            addr:"東京都文京区大塚2-10-10",             area:"護国寺",     zone:"central",  type:"鶏白湯",         lat:35.7183, lng:139.7354, note:"" },
+  { name:"Tokyo Style Noodle ほたて日和",     addr:"東京都千代田区神田佐久間町4-12",      area:"秋葉原",     zone:"central",  type:"帆立塩",         lat:35.6983, lng:139.7734, note:"" },
+  { name:"銀座 八五",                         addr:"東京都中央区銀座8-5-8",               area:"銀座",       zone:"central",  type:"醤油",           lat:35.6680, lng:139.7618, note:"ミシュラン掲載" },
+  { name:"麺処 晴",                           addr:"東京都台東区下谷3-16-10",             area:"入谷",       zone:"central",  type:"醤油",           lat:35.7161, lng:139.7833, note:"" },
+  { name:"六厘舎 TOKYO",                      addr:"東京都千代田区丸の内1-9-1 KITTE B1",  area:"東京駅",     zone:"central",  type:"つけ麺",         lat:35.6812, lng:139.7671, note:"大人気つけ麺" },
+  { name:"麺処 ほん田 秋葉原本店",            addr:"東京都千代田区神田練塀町22-1",        area:"秋葉原",     zone:"central",  type:"醤油",           lat:35.6988, lng:139.7738, note:"" },
+  { name:"饗 くろ喜",                         addr:"東京都台東区浅草橋2-1-7",             area:"浅草橋",     zone:"central",  type:"醤油",           lat:35.6979, lng:139.7850, note:"" },
+  { name:"入鹿TOKYO 六本木",                  addr:"東京都港区六本木3-14-12",             area:"六本木",     zone:"central",  type:"鶏白湯塩",       lat:35.6630, lng:139.7310, note:"" },
+  { name:"手打ち 蓮",                         addr:"東京都墨田区森下3-6-14",              area:"森下",       zone:"central",  type:"手打ち中華そば", lat:35.6906, lng:139.7985, note:"" },
+  { name:"創作麺工房 鳴龍",                   addr:"東京都豊島区南大塚2-34-4",            area:"大塚",       zone:"central",  type:"担担麺",         lat:35.7297, lng:139.7303, note:"ミシュラン一つ星" },
+  { name:"一条流がんこ総本家分家四谷荒木町",  addr:"東京都新宿区荒木町5",                area:"四谷三丁目", zone:"central",  type:"醤油",           lat:35.6871, lng:139.7227, note:"" },
+
+  // ── 新宿・渋谷 (shinjuku) ──
+  { name:"らぁ麺やまぐち",                    addr:"東京都新宿区下落合2-7-7",             area:"面影橋",     zone:"shinjuku", type:"醤油",           lat:35.7117, lng:139.7040, note:"" },
+  { name:"麺屋 翔 本店",                      addr:"東京都新宿区北新宿2-1-11",            area:"西武新宿",   zone:"shinjuku", type:"塩",             lat:35.6952, lng:139.7009, note:"" },
+  { name:"RAMEN MATSUI",                      addr:"東京都新宿区新宿1-34-13",             area:"新宿御苑前", zone:"shinjuku", type:"醤油",           lat:35.6881, lng:139.7106, note:"" },
+  { name:"らぁ麺や 嶋",                       addr:"東京都新宿区西新宿5-10-6",            area:"西新宿",     zone:"shinjuku", type:"鶏醤油",         lat:35.6966, lng:139.6893, note:"" },
+  { name:"風雲児 新宿本店",                   addr:"東京都新宿区新宿3-34-11",             area:"南新宿",     zone:"shinjuku", type:"豚骨醤油",       lat:35.6919, lng:139.7032, note:"" },
+  { name:"自家製中華そば としおか",            addr:"東京都新宿区早稲田鶴巻町565-2",       area:"早稲田",     zone:"shinjuku", type:"醤油",           lat:35.7083, lng:139.7208, note:"" },
+  { name:"つけ麺 五ノ神製作所",               addr:"東京都新宿区新宿4-4-2",               area:"新宿三丁目", zone:"shinjuku", type:"つけ麺",         lat:35.6897, lng:139.7052, note:"" },
+  { name:"中華そば 児ノ木",                   addr:"東京都新宿区上落合2-28-5",            area:"落合",       zone:"shinjuku", type:"醤油",           lat:35.7126, lng:139.6971, note:"" },
+  { name:"Japanese Soba Noodles 蔦",          addr:"東京都渋谷区元代々木町52-13",         area:"代々木上原", zone:"shinjuku", type:"醤油",           lat:35.6742, lng:139.6973, note:"ラーメン界初ミシュラン" },
+  { name:"はやし",                            addr:"東京都渋谷区道玄坂1-1-9",             area:"渋谷",       zone:"shinjuku", type:"中華そば",       lat:35.6581, lng:139.7015, note:"" },
+
+  // ── 杉並・中野 (suginami) ──
+  { name:"支那そば たんたん亭",               addr:"東京都杉並区浜田山3-22-6",            area:"浜田山",     zone:"suginami", type:"中華そば",       lat:35.6761, lng:139.6381, note:"" },
+  { name:"there is ramen",                    addr:"東京都杉並区天沼3-3-5",               area:"荻窪",       zone:"suginami", type:"塩",             lat:35.7055, lng:139.6207, note:"" },
+  { name:"らぁめん 山と樹",                   addr:"東京都杉並区高円寺南4-26-3",          area:"高円寺",     zone:"suginami", type:"醤油",           lat:35.7048, lng:139.6494, note:"" },
+  { name:"麺尊 RAGE",                         addr:"東京都杉並区西荻北2-2-9",             area:"西荻窪",     zone:"suginami", type:"醤油",           lat:35.7058, lng:139.6040, note:"" },
+  { name:"だしと麺 遊泳",                     addr:"東京都杉並区梅里1-2-1",               area:"東高円寺",   zone:"suginami", type:"醤油",           lat:35.7042, lng:139.6550, note:"" },
+  { name:"らぁめん ご恩",                     addr:"東京都中野区野方4-12-5",              area:"野方",       zone:"suginami", type:"塩・醤油",       lat:35.7218, lng:139.6530, note:"" },
+  { name:"らーめんMAIKAGURA",                 addr:"東京都世田谷区桜丘4-16-8",            area:"千歳船橋",   zone:"suginami", type:"醤油",           lat:35.6542, lng:139.6322, note:"" },
+  { name:"中華そば 西川",                     addr:"東京都世田谷区桜丘5-43-3",            area:"千歳船橋",   zone:"suginami", type:"中華そば",       lat:35.6538, lng:139.6318, note:"" },
+  { name:"創作麺 ひとすじ",                   addr:"東京都杉並区成田西4-8-10",            area:"方南町",     zone:"suginami", type:"醤油",           lat:35.6900, lng:139.6570, note:"" },
+  { name:"らぁめん小池",                      addr:"東京都世田谷区上北沢2-14-1",          area:"上北沢",     zone:"suginami", type:"醤油",           lat:35.6700, lng:139.6270, note:"" },
+  { name:"成城青果",                          addr:"東京都世田谷区粕谷3-22-3",            area:"芦花公園",   zone:"suginami", type:"醤油",           lat:35.6692, lng:139.6264, note:"" },
+  { name:"塩そば 時空",                       addr:"東京都杉並区高井戸東3-18-9",          area:"高井戸",     zone:"suginami", type:"塩",             lat:35.6792, lng:139.6123, note:"" },
+  { name:"桜上水 船越",                       addr:"東京都世田谷区桜上水3-19-20",         area:"桜上水",     zone:"suginami", type:"醤油",           lat:35.6673, lng:139.6418, note:"" },
+  { name:"メンドコロ キナリ",                 addr:"東京都中野区東中野4-4-3",             area:"東中野",     zone:"suginami", type:"中華そば",       lat:35.7073, lng:139.6780, note:"" },
+  { name:"かしわぎ",                          addr:"東京都中野区東中野3-12-9",            area:"東中野",     zone:"suginami", type:"醤油",           lat:35.7077, lng:139.6784, note:"" },
+  { name:"純手打ち だるま",                   addr:"東京都中野区中野富士見町3-6-10",      area:"中野富士見町",zone:"suginami", type:"手打ち中華そば", lat:35.6934, lng:139.6629, note:"" },
+  { name:"西永福の煮干箱",                    addr:"東京都杉並区永福3-59-2",              area:"西永福",     zone:"suginami", type:"煮干し",         lat:35.6928, lng:139.6281, note:"" },
+  { name:"はつね",                            addr:"東京都杉並区西荻北3-33-14",           area:"西荻窪",     zone:"suginami", type:"醤油",           lat:35.7062, lng:139.6038, note:"" },
+  { name:"麺処 しろくろ",                     addr:"東京都世田谷区八幡山1-22-3",          area:"八幡山",     zone:"suginami", type:"醤油",           lat:35.6660, lng:139.6282, note:"" },
+  { name:"味噌っ子 ふっく",                   addr:"東京都杉並区天沼3-7-13",              area:"荻窪",       zone:"suginami", type:"味噌",           lat:35.7050, lng:139.6200, note:"" },
+
+  // ── 北部 (north) ──
+  { name:"キング製麺",                        addr:"東京都北区王子1-6-5",                 area:"王子",       zone:"north",    type:"醤油",           lat:35.7775, lng:139.7340, note:"" },
+  { name:"支那ソバ おさだ",                   addr:"東京都板橋区大山西町56-1",            area:"大山",       zone:"north",    type:"醤油",           lat:35.7558, lng:139.6941, note:"" },
+  { name:"麺創庵 砂田",                       addr:"東京都豊島区西巣鴨2-2-13",            area:"庚申塚",     zone:"north",    type:"醤油",           lat:35.7406, lng:139.7172, note:"" },
+  { name:"あさひ町内会",                      addr:"東京都板橋区板橋2-5-3",               area:"板橋区役所前",zone:"north",   type:"中華そば",       lat:35.7488, lng:139.7119, note:"" },
+  { name:"ラーメン屋 トイ・ボックス",         addr:"東京都荒川区南千住6-50-5",            area:"三ノ輪橋",   zone:"north",    type:"醤油",           lat:35.7233, lng:139.7905, note:"" },
+  { name:"麺や金時",                          addr:"東京都練馬区栄町29-15",               area:"江古田",     zone:"north",    type:"醤油",           lat:35.7337, lng:139.6734, note:"" },
+  { name:"Ramen にじゅうぶんのいち",          addr:"東京都荒川区東尾久3-2-10",            area:"東尾久三丁目",zone:"north",   type:"塩",             lat:35.7598, lng:139.7728, note:"" },
+  { name:"中華そば べんてん",                 addr:"東京都板橋区成増2-27-10",             area:"地下鉄成増", zone:"north",    type:"醤油",           lat:35.7806, lng:139.6471, note:"" },
+  { name:"煮干そば 流。",                     addr:"東京都北区中十条3-26-6",              area:"十条",       zone:"north",    type:"煮干し",         lat:35.7642, lng:139.7257, note:"" },
+  { name:"中華ソバ 伊吹",                     addr:"東京都板橋区志村2-22-10",             area:"志村坂上",   zone:"north",    type:"醤油",           lat:35.7691, lng:139.6779, note:"" },
+  { name:"ジャパニーズ ラーメン 五感",        addr:"東京都豊島区池袋2-60-3",              area:"池袋",       zone:"north",    type:"醤油",           lat:35.7311, lng:139.7107, note:"" },
+  { name:"寿製麺 よしかわ 西台駅前店",        addr:"東京都板橋区西台3-38-18",             area:"西台",       zone:"north",    type:"醤油",           lat:35.7768, lng:139.6680, note:"" },
+  { name:"燦燦斗",                            addr:"東京都北区東十条2-15-3",              area:"東十条",     zone:"north",    type:"醤油",           lat:35.7712, lng:139.7231, note:"" },
+  { name:"神名備",                            addr:"東京都荒川区西日暮里2-9-2",           area:"西日暮里",   zone:"north",    type:"塩",             lat:35.7315, lng:139.7682, note:"" },
+  { name:"長男、ほそのたかし",                addr:"東京都練馬区栄町21-9",                area:"江古田",     zone:"north",    type:"中華そば",       lat:35.7341, lng:139.6738, note:"" },
+  { name:"中華そば屋 伊藤",                   addr:"東京都北区神谷1-7-7",                 area:"王子神谷",   zone:"north",    type:"中華そば",       lat:35.7702, lng:139.7449, note:"" },
+
+  // ── 南部 (south) ──
+  { name:"Homemade Ramen 麦苗",               addr:"東京都品川区南大井2-2-13",            area:"大森海岸",   zone:"south",    type:"塩・醤油",       lat:35.5811, lng:139.7399, note:"" },
+  { name:"Ramen Break Beats",                 addr:"東京都目黒区中央町2-7-11",            area:"祐天寺",     zone:"south",    type:"醤油",           lat:35.6397, lng:139.6967, note:"" },
+  { name:"宍道湖しじみ中華蕎麦 琥珀 東京本店",addr:"東京都大田区仲六郷4-12-8",           area:"雑色",       zone:"south",    type:"蜆塩",           lat:35.5607, lng:139.7183, note:"" },
+  { name:"麺処 びぎ屋 学芸大学本店",          addr:"東京都目黒区鷹番1-6-3",               area:"学芸大学",   zone:"south",    type:"醤油",           lat:35.6313, lng:139.7025, note:"" },
+  { name:"煮干しつけ麺 宮元",                 addr:"東京都大田区蒲田3-15-2",              area:"蒲田",       zone:"south",    type:"煮干しつけ麺",   lat:35.5624, lng:139.7162, note:"" },
+  { name:"えーちゃん食堂",                    addr:"東京都品川区西五反田1-18-7",          area:"不動前",     zone:"south",    type:"豚骨醤油",       lat:35.6243, lng:139.7106, note:"" },
+  { name:"中華そば 多賀野",                   addr:"東京都品川区荏原3-5-10",              area:"荏原中延",   zone:"south",    type:"醤油",           lat:35.6189, lng:139.7030, note:"" },
+  { name:"らーめん飛粋",                      addr:"東京都大田区蒲田5-17-8",              area:"蒲田",       zone:"south",    type:"醤油",           lat:35.5628, lng:139.7165, note:"" },
+  { name:"奈つやの中華そば",                  addr:"東京都大田区下丸子3-4-10",            area:"下丸子",     zone:"south",    type:"醤油",           lat:35.5638, lng:139.7119, note:"" },
+  { name:"中華そば 和渦 TOKYO",               addr:"東京都品川区北品川1-5-5",             area:"北品川",     zone:"south",    type:"醤油",           lat:35.6103, lng:139.7414, note:"" },
+  { name:"らーめん亭 ひなり竜王",             addr:"東京都大田区大森西6-16-11",           area:"大森町",     zone:"south",    type:"醤油",           lat:35.5627, lng:139.7320, note:"" },
+
+  // ── 東部 (east) ──
+  { name:"大島",                              addr:"東京都江戸川区船堀4-12-3",            area:"船堀",       zone:"east",     type:"醤油",           lat:35.6920, lng:139.9023, note:"" },
+  { name:"麺屋一燈",                          addr:"東京都葛飾区亀有5-27-5",              area:"亀有",       zone:"east",     type:"醤油",           lat:35.7706, lng:139.8554, note:"" },
+  { name:"つけ麺 道",                         addr:"東京都葛飾区亀有3-8-11",              area:"亀有",       zone:"east",     type:"つけ麺",         lat:35.7700, lng:139.8550, note:"" },
+  { name:"麺 ふじさき",                       addr:"東京都江東区亀戸4-26-18",             area:"亀戸",       zone:"east",     type:"中華そば",       lat:35.6959, lng:139.8290, note:"" },
+
+  // ── 多摩・西部 (west) ──
+  { name:"一番いちばん",                      addr:"東京都町田市原町田4-10-15",           area:"町田",       zone:"west",     type:"醤油",           lat:35.5437, lng:139.4457, note:"" },
+  { name:"手打ち 陰日向",                     addr:"東京都府中市分梅町1-29-3",            area:"分倍河原",   zone:"west",     type:"手打ち醤油",     lat:35.6370, lng:139.4810, note:"" },
+  { name:"しおらーめん進化 2nd",              addr:"東京都町田市森野2-26-12",             area:"町田",       zone:"west",     type:"塩",             lat:35.5410, lng:139.4450, note:"" },
+  { name:"メヂカそば 吟魚",                   addr:"東京都日野市万願寺2-9-12",            area:"万願寺",     zone:"west",     type:"中華そば",       lat:35.6698, lng:139.4270, note:"" },
+  { name:"手打麺祭 かめ囲",                   addr:"東京都調布市菊野台1-9-1",             area:"柴崎",       zone:"west",     type:"手打ち中華そば", lat:35.6597, lng:139.5456, note:"" },
+  { name:"煮干鰮らーめん 圓 八王子本店",      addr:"東京都八王子市明神町4-4-3",           area:"京王八王子", zone:"west",     type:"煮干し",         lat:35.6559, lng:139.3211, note:"" },
+  { name:"柴崎亭 つつじヶ丘本店",             addr:"東京都調布市若葉町2-20-6",            area:"つつじヶ丘", zone:"west",     type:"醤油",           lat:35.6537, lng:139.5563, note:"" },
+  { name:"中華そば しば田",                   addr:"東京都狛江市和泉本町1-1-18",          area:"狛江",       zone:"west",     type:"醤油",           lat:35.6330, lng:139.5790, note:"" },
+  { name:"中華そば 鴨福",                     addr:"東京都八王子市打越町1145-1",          area:"八王子",     zone:"west",     type:"鴨中華そば",     lat:35.6500, lng:139.3400, note:"" },
+  { name:"ラーメン 健やか",                   addr:"東京都三鷹市下連雀3-32-1",            area:"三鷹",       zone:"west",     type:"醤油",           lat:35.6837, lng:139.5607, note:"" },
+  { name:"タンタン",                          addr:"東京都八王子市旭町1-4",               area:"八王子",     zone:"west",     type:"担担麺",         lat:35.6559, lng:139.3240, note:"" },
+  { name:"Ramen FeeL",                        addr:"東京都青梅市日向和田1-37-2",          area:"日向和田",   zone:"west",     type:"醤油",           lat:35.7879, lng:139.2819, note:"" },
+  { name:"中華蕎麦 ひら井",                   addr:"東京都府中市宮町1-14-1",              area:"府中",       zone:"west",     type:"中華そば",       lat:35.6700, lng:139.4760, note:"" },
+  { name:"入鹿TOKYO",                         addr:"東京都東久留米市東本町6-3",           area:"東久留米",   zone:"west",     type:"鶏白湯塩",       lat:35.7584, lng:139.5349, note:"" },
+  { name:"元祖スタミナ満点らーめん すず鬼",   addr:"東京都三鷹市下連雀5-11-8",           area:"三鷹",       zone:"west",     type:"醤油",           lat:35.6840, lng:139.5610, note:"" },
+  { name:"麺笑 巧真",                         addr:"東京都八王子市明神町4-5-2",           area:"八王子",     zone:"west",     type:"醤油",           lat:35.6562, lng:139.3215, note:"" },
+];
+
+// =============================================================
+//  Zone labels
+// =============================================================
+const ZONE_LABELS = {
+  all:      '全エリア',
+  central:  '都心部',
+  shinjuku: '新宿・渋谷',
+  suginami: '杉並・中野',
+  north:    '北部（板橋・足立・豊島ほか）',
+  south:    '南部（品川・目黒・大田）',
+  east:     '東部（葛飾・江戸川）',
+  west:     '多摩地区',
+};
+
+// =============================================================
+//  State
+// =============================================================
+let userLat = null;
+let userLng = null;
+let activePref = 'all';
+
+// =============================================================
+//  Geo / Distance
+// =============================================================
+function haversine(lat1, lng1, lat2, lng2) {
+  const R = 6371;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLng = (lng2 - lng1) * Math.PI / 180;
+  const a = Math.sin(dLat/2)**2 +
+            Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLng/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+
+// 徒歩: 4.5 km/h ≈ 13 min/km
+function walkMin(km) { return Math.max(1, Math.round(km * 13.3)); }
+
+// 電車: 乗車+待機+駅まで歩き で実効 ~20km/h
+// overhead 8min + 3min/km
+function transitMin(km) {
+  if (km < 0.7) return walkMin(km);
+  return Math.round(8 + km * 3.0);
+}
+
+// ソート用: 短い方
+function bestMin(km) { return Math.min(walkMin(km), transitMin(km)); }
+
+// =============================================================
+//  GPS
+// =============================================================
+function getGPS() {
+  const btn = document.getElementById('btnGps');
+  const st  = document.getElementById('statusMsg');
+
+  if (!navigator.geolocation) {
+    showStatus('お使いのブラウザはGPSに対応していません。住所で検索してください。', 'ng');
+    return;
+  }
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin"></span> 取得中…';
+  showStatus('位置情報を取得しています…', '');
+
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      btn.disabled = false;
+      btn.innerHTML = '<span>🎯</span> GPSで現在地を自動取得';
+      setLocation(pos.coords.latitude, pos.coords.longitude, 'GPS現在地');
+    },
+    err => {
+      btn.disabled = false;
+      btn.innerHTML = '<span>🎯</span> GPSで現在地を自動取得';
+      const msgs = {
+        1: '位置情報の使用が拒否されました。住所入力をお試しください。',
+        2: '位置情報を取得できませんでした。住所入力をお試しください。',
+        3: '位置情報の取得がタイムアウトしました。住所入力をお試しください。',
+      };
+      showStatus(msgs[err.code] || 'GPS取得に失敗しました。', 'ng');
+    },
+    { timeout: 12000, enableHighAccuracy: true }
+  );
+}
+
+// =============================================================
+//  Address Search (Nominatim)
+// =============================================================
+async function searchAddr() {
+  const q = document.getElementById('addrInput').value.trim();
+  if (!q) { showStatus('住所または駅名を入力してください', 'ng'); return; }
+
+  showStatus('🔍 検索中…', '');
+
+  try {
+    const url = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=jp&q='
+                + encodeURIComponent(q);
+    const res  = await fetch(url, { headers: { 'Accept-Language': 'ja' } });
+    const data = await res.json();
+
+    if (!data.length) {
+      showStatus('住所が見つかりませんでした。別のキーワードをお試しください。', 'ng');
+      return;
+    }
+    setLocation(parseFloat(data[0].lat), parseFloat(data[0].lon), q);
+  } catch(e) {
+    showStatus('検索中にエラーが発生しました。しばらく後に再試行してください。', 'ng');
+  }
+}
+
+// =============================================================
+//  Set Location → render
+// =============================================================
+function setLocation(lat, lng, label) {
+  userLat = lat;
+  userLng = lng;
+  showStatus('📍 ' + label + ' を起点に検索しました', 'ok');
+  activePref = 'all';
+  renderAll();
+}
+
+// =============================================================
+//  Render
+// =============================================================
+function renderAll() {
+  document.getElementById('resultsSection').style.display = 'block';
+  buildFilters();
+  renderList();
+  document.getElementById('resultsSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function buildFilters() {
+  const zones = ['all', ...new Set(SHOPS.map(s => s.zone))];
+  document.getElementById('areaFilters').innerHTML = zones.map(z =>
+    `<button class="f-btn ${z===activePref?'on':''}" onclick="filterBy('${z}')">` +
+    (ZONE_LABELS[z] || z) + '</button>'
+  ).join('');
+}
+
+function filterBy(zone) {
+  activePref = zone;
+  buildFilters();
+  renderList();
+}
+
+function renderList() {
+  let shops = SHOPS.map(s => ({ ...s, dist: haversine(userLat, userLng, s.lat, s.lng) }));
+  if (activePref !== 'all') shops = shops.filter(s => s.zone === activePref);
+  shops.sort((a,b) => bestMin(a.dist) - bestMin(b.dist));
+
+  document.getElementById('resultsCount').textContent =
+    `${shops.length}店舗（近い順）`;
+
+  const el = document.getElementById('shopList');
+  if (!shops.length) {
+    el.innerHTML = `<div class="empty"><div class="e-icon">🍜</div><p>該当するお店が見つかりませんでした</p></div>`;
+    return;
+  }
+
+  el.innerHTML = shops.map((s, i) => {
+    const km    = s.dist;
+    const wt    = walkMin(km);
+    const tt    = transitMin(km);
+    const distStr = km < 1 ? Math.round(km*1000)+'m' : km.toFixed(1)+'km';
+    const isWalk  = km < 0.7;
+
+    const mapsUrl  = 'https://www.google.com/maps/dir/?api=1'
+                   + '&origin=' + userLat + ',' + userLng
+                   + '&destination=' + s.lat + ',' + s.lng
+                   + '&travelmode=' + (isWalk ? 'walking' : 'transit');
+    const tabelogUrl = 'https://tabelog.com/rstLst/?vs=1&sa=' + encodeURIComponent(s.name) + '&cat_ramen=1';
+
+    return `<div class="r-card">
+      <div class="rank ${i<3?'top3':''}">${i+1}</div>
+      <div class="r-body">
+        <div class="r-name">${s.name}</div>
+        <div class="r-addr">📍 ${s.addr}</div>
+        <div class="r-tags">
+          <span class="tag-type">${s.type}</span>
+          ${s.note ? `<span class="tag-note">⭐ ${s.note}</span>` : ''}
+        </div>
+        <div class="r-times">
+          <span class="t-item">📏 <strong>${distStr}</strong></span>
+          <span class="t-item">🚶 徒歩 <strong class="${isWalk?'best':''}">${wt}分</strong></span>
+          ${!isWalk ? `<span class="t-item">🚃 電車 <strong class="best">${tt}分</strong></span>` : ''}
+        </div>
+        <div class="r-links">
+          <a href="${mapsUrl}" target="_blank" rel="noopener" class="r-link maps">🗺 経路を見る</a>
+          <a href="${tabelogUrl}" target="_blank" rel="noopener" class="r-link tabelog">🍜 食べログで探す</a>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// =============================================================
+//  Helpers
+// =============================================================
+function showStatus(msg, cls) {
+  const el = document.getElementById('statusMsg');
+  el.textContent = msg;
+  el.className = 'status ' + cls;
+}
+</script>
+</body>
+</html>
